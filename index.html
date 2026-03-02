@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Montaña Dorada (Dinamico)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="data.js"></script>
+    <style>
+        :root {
+            --primary: #D4AF37;
+            --secondary: #2C3E50;
+            --bg-color: #F4F6F7;
+            --card-bg: #FFFFFF;
+            --text-main: #2C3E50;
+            --text-muted: #7F8C8D;
+            --danger: #E74C3C;
+            --success: #2ECC71;
+            --info: #3498DB;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            color: var(--text-main);
+        }
+
+        .dashboard-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            margin: 0;
+            color: var(--secondary);
+            font-size: 1.8em;
+        }
+
+        .filters {
+            display: flex;
+            gap: 15px;
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-group label {
+            font-size: 0.75em;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .filter-group select {
+            padding: 6px 10px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            min-width: 150px;
+        }
+
+        .kpi-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .kpi-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            text-align: center;
+            border-top: 4px solid var(--primary);
+        }
+
+        .kpi-title {
+            font-size: 0.8em;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            min-height: 2.5em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .kpi-value {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: var(--secondary);
+            margin: 0;
+        }
+
+        .export-btn {
+            background: var(--secondary);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            gap: 5px;
+            align-items: center;
+            font-size: 0.9em;
+        }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        .chart-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .chart-title {
+            font-size: 1em;
+            color: var(--secondary);
+            font-weight: 600;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        canvas {
+            max-height: 280px;
+            width: 100% !important;
+        }
+
+        .footer-note {
+            margin-top: 20px;
+            font-size: 0.75em;
+            color: var(--text-muted);
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="dashboard-wrapper" id="dashboard_content">
+        <div class="header">
+            <div>
+                <h1>Cervecería Montaña Dorada</h1>
+                <p style="color: var(--text-muted); margin: 2px 0 0 0; font-size: 0.9em;">Análisis de Proveedores y
+                    Logística</p>
+            </div>
+            <button class="export-btn" onclick="exportDashboard()">
+                <svg width="14" height="14" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                        d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" />
+                </svg>
+                Exportar PNG
+            </button>
+        </div>
+
+        <div class="filters">
+            <div class="filter-group">
+                <label>Proveedor</label>
+                <select id="prov_filter" onchange="updateDashboard()">
+                    <option value="all">Todos</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Ubicación</label>
+                <select id="ubic_filter" onchange="updateDashboard()">
+                    <option value="all">Todas</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Estado del Pedido</label>
+                <select id="estado_filter" onchange="updateDashboard()">
+                    <option value="all">Todos</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="kpi-container">
+            <div class="kpi-card">
+                <div class="kpi-title">Entregas a Tiempo</div>
+                <p class="kpi-value" id="kpi_ontime">0%</p>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">Promedio Días Retraso</div>
+                <p class="kpi-value" id="kpi_delay">0</p>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">Tasa Devoluciones</div>
+                <p class="kpi-value" id="kpi_returns">0%</p>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">Costo del Proveedor (Total)</div>
+                <p class="kpi-value" id="kpi_provider_cost">$0</p>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">Pedidos Cancelados</div>
+                <p class="kpi-value" id="kpi_canceled">0%</p>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="chart-card">
+                <div class="chart-title">Días de Entrega Promedio por Proveedor</div>
+                <canvas id="deliveryChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Distribución de Costos de Transporte</div>
+                <canvas id="costChart"></canvas>
+            </div>
+        </div>
+
+        <p class="footer-note">* Los datos se filtran dinámicamente según la selección superior. El Costo de Proveedor
+            incluye Costo Total + Transporte.</p>
+    </div>
+
+    <script>
+        const formatMoney = (val) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(val);
+
+        const setupFilters = () => {
+            const providers = [...new Set(raw_data.map(d => d.Proveedor).filter(p => p && p !== 'nan'))].sort();
+            const locations = [...new Set(raw_data.map(d => d.Ubicación).filter(u => u && u !== 'nan'))].sort();
+            const states = [...new Set(raw_data.map(d => d['Estado del Pedido']).filter(s => s && s !== 'nan'))].sort();
+
+            const provSelect = document.getElementById('prov_filter');
+            const ubicSelect = document.getElementById('ubic_filter');
+            const estadoSelect = document.getElementById('estado_filter');
+
+            providers.forEach(p => provSelect.innerHTML += `<option value="${p}">${p}</option>`);
+            locations.forEach(u => ubicSelect.innerHTML += `<option value="${u}">${u}</option>`);
+            states.forEach(s => estadoSelect.innerHTML += `<option value="${s}">${s}</option>`);
+        };
+
+        let charts = {};
+
+        const updateDashboard = () => {
+            const prov = document.getElementById('prov_filter').value;
+            const ubic = document.getElementById('ubic_filter').value;
+            const estado = document.getElementById('estado_filter').value;
+
+            const filtered = raw_data.filter(d => {
+                return (prov === 'all' || d.Proveedor === prov) &&
+                    (ubic === 'all' || d.Ubicación === ubic) &&
+                    (estado === 'all' || d['Estado del Pedido'] === estado);
+            });
+
+            // 1. Entregas a Tiempo (Entregado + Pendiente)
+            const kpiOnTimeData = filtered.filter(d => d['Estado del Pedido'] === 'Entregado' || d['Estado del Pedido'] === 'Pendiente');
+            const validOT = kpiOnTimeData.filter(d => typeof d.Retraso === 'number' && !isNaN(d.Retraso));
+            const onTimeCount = validOT.filter(d => d.Retraso === 0).length;
+            document.getElementById('kpi_ontime').textContent = validOT.length > 0 ? `${(onTimeCount / validOT.length * 100).toFixed(1)}%` : 'N/A';
+
+            const deliveredOnly = filtered.filter(d => d['Estado del Pedido'] === 'Entregado');
+
+            // 2. Promedio Días Retraso (Sobre todos los que tienen retraso > 0)
+            const allDelayed = filtered.filter(d => typeof d.Retraso === 'number' && d.Retraso > 0);
+            document.getElementById('kpi_delay').textContent = allDelayed.length > 0 ? (allDelayed.reduce((acc, d) => acc + d.Retraso, 0) / allDelayed.length).toFixed(1) : '0';
+
+            // 3. Tasa Devoluciones (Solo sobre los 'Entregados')
+            const totalReturned = deliveredOnly.reduce((acc, d) => acc + (d['Cantidad Devuelta (unidades)'] || 0), 0);
+            const totalOrderedDelivered = deliveredOnly.reduce((acc, d) => acc + (d['Cantidad Pedida (unidades)'] || 0), 0);
+            document.getElementById('kpi_returns').textContent = totalOrderedDelivered > 0 ? `${(totalReturned / totalOrderedDelivered * 100).toFixed(1)}%` : '0%';
+
+            // 4. Provider Cost (Sobre todos los filtrados)
+            const providerCost = filtered.reduce((acc, d) => acc + (d['Costo Total (COP)'] || 0) + (d['Costo de Transporte (COP)'] || 0), 0);
+            document.getElementById('kpi_provider_cost').textContent = formatMoney(providerCost);
+
+            // 5. Cancelled (Sobre todos los filtrados)
+            const cancelledCount = filtered.filter(d => d['Estado del Pedido'] === 'Cancelado').length;
+            document.getElementById('kpi_canceled').textContent = filtered.length > 0 ? `${(cancelledCount / filtered.length * 100).toFixed(1)}%` : '0%';
+
+            updateCharts(filtered);
+        };
+
+        const updateCharts = (data) => {
+            // Grouping for Delivery Chart (Avg delivery days by provider)
+            const provDelivery = {};
+            data.forEach(d => {
+                const days = d['Tiempo de Entrega (días)'];
+                if (d.Proveedor && d.Proveedor !== 'nan' && typeof days === 'number' && !isNaN(days)) {
+                    if (!provDelivery[d.Proveedor]) provDelivery[d.Proveedor] = { sum: 0, count: 0 };
+                    provDelivery[d.Proveedor].sum += days;
+                    provDelivery[d.Proveedor].count++;
+                }
+            });
+            const deliveryLabels = Object.keys(provDelivery);
+            const deliveryValues = deliveryLabels.map(l => (provDelivery[l].sum / provDelivery[l].count).toFixed(1));
+
+            if (charts.delivery) charts.delivery.destroy();
+            charts.delivery = new Chart(document.getElementById('deliveryChart'), {
+                type: 'bar',
+                data: {
+                    labels: deliveryLabels,
+                    datasets: [{ label: 'Días Promedio', data: deliveryValues, backgroundColor: '#D4AF37' }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // Grouping for Cost Chart
+            const costByLoc = {};
+            data.forEach(d => {
+                if (d.Ubicación && d.Ubicación !== 'nan') {
+                    costByLoc[d.Ubicación] = (costByLoc[d.Ubicación] || 0) + (d['Costo de Transporte (COP)'] || 0);
+                }
+            });
+
+            const costLabels = Object.keys(costByLoc);
+            const locationToColor = {
+                'Nacional': '#2C3E50',
+                'Local': '#D4AF37',
+                'Internacional': '#E74C3C'
+            };
+            const defaultColors = ['#2ECC71', '#3498DB', '#9B59B6', '#F1C40F'];
+            const costColors = costLabels.map((loc, idx) => locationToColor[loc] || defaultColors[idx % defaultColors.length]);
+
+            if (charts.cost) charts.cost.destroy();
+            charts.cost = new Chart(document.getElementById('costChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: costLabels,
+                    datasets: [{
+                        data: Object.values(costByLoc),
+                        backgroundColor: costColors
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        };
+
+        const exportDashboard = () => {
+            html2canvas(document.getElementById('dashboard_content'), { scale: 2 }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'Dashboard_Montana_Dorada.png';
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        };
+
+        setupFilters();
+        updateDashboard();
+    </script>
+</body>
+
+</html>
